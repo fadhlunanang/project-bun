@@ -1,81 +1,211 @@
-# Inisialisasi Project Bun + ElysiaJS + Drizzle ORM + MySQL
+# Fitur Registrasi User Baru (`POST /api/users`)
 
 ## Tujuan
-Membuat project backend baru langsung di root folder saat ini menggunakan **Bun** sebagai runtime, **ElysiaJS** sebagai web framework, **Drizzle ORM** sebagai ORM, dan **MySQL** sebagai database.
+Menambahkan fitur registrasi user baru pada project **Bun + ElysiaJS + Drizzle ORM + MySQL** yang sudah ada, lengkap dengan:
+- Pembaruan skema tabel `users` (menambahkan kolom `password` berformat hash bcrypt dan menyesuaikan tipe/panjang kolom).
+- Pemisahan struktur kode ke folder `src/routes/` dan `src/services/`.
+- Endpoint `POST /api/users` untuk mendaftarkan user baru.
 
-Target hasil akhir adalah kerangka project (boilerplate) yang bersih, siap dijalankan, dan mudah dikembangkan ke fitur berikutnya.
+Dokumen ini disusun bertahap agar mudah diikuti oleh junior programmer atau model AI yang lebih ringan.
 
-## Tech Stack & Dependency
-- **Runtime:** Bun
-- **Web Framework:** `elysia`
-- **ORM:** `drizzle-orm`
-- **Database Driver:** `mysql2` (driver MySQL untuk Drizzle)
-- **Dev Dependency:** `drizzle-kit` (untuk migrasi/schema management) serta konfigurasi TypeScript dari Bun
+---
 
-## Struktur Folder yang Disarankan
-```text
-.
-├── src/
-│   ├── db/
-│   │   ├── index.ts        # Koneksi MySQL & instance Drizzle
-│   │   └── schema.ts       # Definisi skema tabel (awal/placeholder)
-│   └── index.ts            # Entry point server ElysiaJS
-├── drizzle.config.ts       # Konfigurasi Drizzle Kit
-├── .env.example            # Template environment variable
-├── .gitignore              # Abaikan node_modules, .env, hasil build, dll.
-├── package.json
-├── tsconfig.json
-└── README.md               # Panduan singkat setup & menjalankan project
+## Konteks Project Saat Ini
+Hal yang **sudah ada** di repository (jangan dibuat ulang dari nol):
+- Runtime: **Bun** dengan **ElysiaJS**, **Drizzle ORM**, dan **MySQL (`mysql2`)**.
+- File koneksi DB: `src/db/index.ts` (mengekspor `db` dan `pool`).
+- File skema DB: `src/db/schema.ts` — saat ini sudah memiliki tabel `users` dengan kolom:
+  - `id` (`serial`, auto increment, primary key)
+  - `name` (`varchar(100)`, not null)
+  - `email` (`varchar(255)`, not null, unique)
+  - `created_at` (`timestamp`, default `now()`, not null)
+- Migrasi awal `drizzle/0000_sweet_morlun.sql` sudah diterapkan ke database `belajar_vibe_coding`.
+- Entry point server: `src/index.ts` dengan endpoint `GET /` (`hello world`) dan `GET /health`.
+
+---
+
+## Spesifikasi Database
+
+Tabel: **`users`**
+
+| Kolom | Tipe & Constraint | Keterangan |
+|---|---|---|
+| `id` | `INT AUTO_INCREMENT PRIMARY KEY` | Integer auto increment |
+| `name` | `VARCHAR(255) NOT NULL` | Diperbesar dari `100` menjadi `255` |
+| `email` | `VARCHAR(255) NOT NULL UNIQUE` | Harus unik (digunakan untuk cek duplikasi) |
+| `password` | `VARCHAR(255) NOT NULL` | Menyimpan hasil **hash bcrypt** (bukan plaintext) |
+| `created_at` | `TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP` | Otomatis terisi saat data dibuat |
+
+---
+
+## Spesifikasi API
+
+### Registrasi User Baru
+- **Method & Path:** `POST /api/users`
+- **Content-Type:** `application/json`
+
+**Request Body:**
+```json
+{
+  "name": "Nanang",
+  "email": "nanangfadhlur@gmail.com",
+  "password": "rahasia"
+}
 ```
 
-## Langkah Implementasi (High-Level)
+**Aturan Validasi Input:**
+- `name`: wajib, string, minimal 1 karakter (tidak boleh kosong setelah di-trim), maksimal 255 karakter.
+- `email`: wajib, string, format email valid, maksimal 255 karakter.
+- `password`: wajib, string, tidak boleh kosong.
 
-1. **Inisialisasi Project Bun**
-   - Inisialisasi project langsung di folder saat ini (jangan membuat subfolder project baru).
-   - Pastikan file repository yang sudah ada (seperti `.git` dan `prompt.txt`) tetap utuh.
+**Response Body (Success — HTTP `201`):**
+```json
+{
+  "data": "OK"
+}
+```
 
-2. **Instalasi Dependency**
-   - Pasang dependency runtime: `elysia`, `drizzle-orm`, `mysql2`.
-   - Pasang dev dependency: `drizzle-kit` (pastikan TypeScript support dari Bun juga terkonfigurasi).
+**Response Body (Error — Email Sudah Terdaftar — HTTP `409`):**
+```json
+{
+  "error": "Email sudah terdaftar"
+}
+```
 
-3. **Konfigurasi Environment & Git Ignore**
-   - Buat `.env.example` berisi placeholder koneksi database MySQL (misal `DATABASE_URL` atau variabel host/port/user/password/db) dan `PORT` aplikasi.
-   - Jangan menaruh kredensial asli atau hardcoded secret di dalam kode.
-   - Pastikan `.gitignore` mengabaikan `node_modules/`, `.env`, dan folder artefak build/temp.
+**Response Body (Error Validasi Input — HTTP `400`):**
+```json
+{
+  "error": "<pesan error validasi yang jelas>"
+}
+```
 
-4. **Setup Koneksi Database & Drizzle**
-   - Buat file koneksi database di `src/db/index.ts` menggunakan `mysql2` dan `drizzle-orm` yang membaca konfigurasi dari environment variable.
-   - Buat `src/db/schema.ts` sebagai titik awal definisi tabel (cukup contoh sederhana atau placeholder yang siap diperluas).
-   - Buat `drizzle.config.ts` yang mengarah ke `src/db/schema.ts` dengan dialect MySQL dan kredensial dari environment variable.
+---
 
-5. **Setup Server ElysiaJS**
-   - Buat server dasar di `src/index.ts` yang membaca port dari environment variable (dengan default yang wajar, misal `3000`).
-   - Sediakan endpoint dasar:
-     - `GET /` untuk memastikan server berjalan.
-     - `GET /health` sebagai health check sederhana (boleh menyertakan pengecekan koneksi database jika relevan).
+## Struktur Folder & File
 
-6. **Tambahkan Script di `package.json`**
-   - Script menjalankan aplikasi: `dev` (watch mode) dan `start`.
-   - Script Drizzle untuk mempermudah workflow: generate migrasi, jalankan migrasi, push skema, dan buka Drizzle Studio.
+```text
+src/
+├── db/
+│   ├── index.ts              # (sudah ada) Koneksi MySQL & instance Drizzle
+│   └── schema.ts             # (update) Skema tabel users sesuai spesifikasi
+├── routes/
+│   └── users-route.ts        # (baru) Routing ElysiaJS & validasi untuk /api/users
+├── services/
+│   └── users-service.ts      # (baru) Logic bisnis registrasi user
+└── index.ts                  # (update) Daftarkan users-route ke app ElysiaJS
+```
 
-7. **Dokumentasi Singkat**
-   - Buat `README.md` berisi langkah instalasi dependency, cara menyalin & mengisi `.env`, cara menjalankan migrasi database, dan cara menjalankan server.
+Konvensi penamaan:
+- `src/routes/<nama-resource>-route.ts` (contoh: `users-route.ts`)
+- `src/services/<nama-resource>-service.ts` (contoh: `users-service.ts`)
 
-8. **Verifikasi**
-   - Pastikan instalasi berjalan tanpa error dan konfigurasi TypeScript valid.
-   - Pastikan server ElysiaJS dapat start dan merespons endpoint dasar (`/` dan `/health`).
-   - Jika instance MySQL lokal tersedia, uji koneksi dan perintah migrasi/push Drizzle; jika belum tersedia, pastikan dokumentasi menyebutkan prasyarat MySQL dan jangan biarkan error konfigurasi tersembunyi.
+---
 
-## Batasan / Catatan
-- Fokus hanya pada fondasi project (setup & konfigurasi dasar).
-- **Di luar cakupan (jangan ditambahkan dulu):** autentikasi, autorisasi, fitur CRUD bisnis lengkap, Docker setup kompleks, atau library tambahan yang tidak diminta.
-- Gunakan pendekatan sederhana agar mudah dibaca dan dilanjutkan.
+## Tahapan Implementasi
+
+### Langkah 1: Perbarui Skema Tabel `users`
+- Buka `src/db/schema.ts`.
+- Ubah definisi tabel `users` menggunakan helper dari `drizzle-orm/mysql-core`:
+  - `id`: gunakan `int("id").autoincrement().primaryKey()`.
+  - `name`: ubah panjang menjadi `varchar("name", { length: 255 }).notNull()`.
+  - `email`: tetap `varchar("email", { length: 255 }).notNull().unique()`.
+  - `password`: tambahkan `varchar("password", { length: 255 }).notNull()`.
+  - `createdAt`: tetap `timestamp("created_at").defaultNow().notNull()`.
+- Pastikan juga mengekspor tipe TypeScript jika membantu (misalnya `NewUser`), atau biarkan sederhana.
+
+### Langkah 2: Buat & Jalankan Migrasi Database Baru
+- **Jangan** mengedit atau menghapus file migrasi lama (`drizzle/0000_sweet_morlun.sql`).
+- Generate migrasi baru:
+  ```bash
+  bun run db:generate
+  ```
+- **Periksa file SQL migrasi baru** di folder `drizzle/`:
+  - Pastikan perubahan kolom `id` (menjadi `INT AUTO_INCREMENT`), `name` (`VARCHAR(255)`), dan penambahan kolom `password` (`VARCHAR(255) NOT NULL`) sudah sesuai dan valid untuk MySQL 8.4.
+  - Jika tabel `users` di database lokal masih punya data lama tanpa kolom `password`, sesuaikan atau kosongkan tabel dev terlebih dahulu sebelum migrasi (hanya untuk environment dev lokal).
+- Terapkan migrasi ke database:
+  ```bash
+  bun run db:migrate
+  ```
+- Verifikasi struktur tabel langsung di MySQL (misal dengan `DESCRIBE users;`).
+
+### Langkah 3: Buat Business Logic di `src/services/users-service.ts`
+- Buat folder `src/services/` dan file `src/services/users-service.ts`.
+- Buat fungsi untuk registrasi user (misal `registerUser(input)`):
+  1. Terima input `{ name, email, password }`.
+  2. Rapikan nilai dasar yang perlu (misal `trim()` pada `name` dan `email`).
+  3. **Cek duplikasi email** di tabel `users` menggunakan Drizzle (`eq(users.email, email)`).
+  4. Jika email sudah ditemukan, kembalikan/lempar error dengan pesan persis: `"Email sudah terdaftar"` (gunakan class error khusus atau flag/status code `409` agar route mudah membedakannya dari error lain).
+  5. **Hash password menggunakan bcrypt**:
+     - Gunakan API bawaan Bun agar tidak perlu menambah dependency eksternal:
+       `await Bun.password.hash(password, { algorithm: "bcrypt" })`
+     - (Hasil hash berupa string format bcrypt seperti `$2b$...`.)
+  6. **Simpan user baru** ke tabel `users` dengan `db.insert(users).values({ name, email, password: hashedPassword })`.
+  7. **Tangani race condition duplicate key MySQL**: jika proses insert gagal dengan kode error duplicate entry (`ER_DUP_ENTRY` atau `errno === 1062` pada error atau `error.cause`), perlakukan sama seperti email sudah terdaftar (`409` + `"Email sudah terdaftar"`).
+  8. Jangan mengembalikan nilai `password` maupun hash-nya dari service.
+
+### Langkah 4: Buat Routing ElysiaJS di `src/routes/users-route.ts`
+- Buat folder `src/routes/` dan file `src/routes/users-route.ts`.
+- Buat instance Elysia (`new Elysia({ prefix: "/api/users" })` atau langsung mendefinisikan `.post("/api/users", ...)`).
+- Pasang validasi `body` menggunakan schema `t` dari `elysia`:
+  - `name`: string (`minLength: 1`, `maxLength: 255`)
+  - `email`: string (`format: "email"`, `maxLength: 255`)
+  - `password`: string (`minLength: 1`)
+- Pastikan saat `name` hanya berisi spasi (misal `"   "`), tetap dianggap tidak valid (`400` dengan `{ error: "..." }`).
+- Tangani format response error validasi Elysia agar mengembalikan bentuk JSON `{ "error": "..." }` dengan status `400` (bisa menggunakan `onError` pada route atau pengecekan sederhana sesuai versi Elysia `1.4.x`).
+- Pada handler `POST /api/users`:
+  - Panggil `registerUser` dari `../services/users-service`.
+  - Jika sukses: set status `201` dan kembalikan `{ data: "OK" }`.
+  - Jika gagal karena email sudah terdaftar: set status `409` dan kembalikan `{ error: "Email sudah terdaftar" }`.
+- Ekspor route tersebut (misal `export const usersRoute = ...`).
+
+### Langkah 5: Daftarkan Route di `src/index.ts`
+- Import `usersRoute` dari `./routes/users-route`.
+- Pasang dengan `.use(usersRoute)` pada instance `app` ElysiaJS.
+- **Pertahankan** endpoint `GET /` (`hello world`) dan `GET /health` yang sudah ada.
+
+### Langkah 6: Verifikasi & Pengujian Manual
+1. Jalankan type-check:
+   ```bash
+   bun run typecheck
+   ```
+   Pastikan tidak ada error TypeScript.
+2. Pastikan server berjalan (`bun run dev`) dan koneksi MySQL aktif (`GET /health` mengembalikan `200`).
+3. Uji **registrasi berhasil** (curl / Postman / HTTP client):
+   ```bash
+   curl -i -X POST http://localhost:3000/api/users \
+     -H "Content-Type: application/json" \
+     -d '{"name":"Nanang","email":"nanangfadhlur@gmail.com","password":"rahasia"}'
+   ```
+   Harapan: HTTP `201` dengan body `{"data":"OK"}`.
+4. Uji **email duplikat** dengan mengirim request yang sama sekali lagi.
+   Harapan: HTTP `409` dengan body `{"error":"Email sudah terdaftar"}`.
+5. Uji **input tidak valid** (misal field kosong atau format email salah).
+   Harapan: HTTP `400` dengan body `{"error":"..."}`.
+6. **Cek isi database MySQL** (`SELECT id, name, email, password, created_at FROM users;`):
+   - `id` terisi integer auto increment.
+   - `name` = `Nanang`, `email` = `nanangfadhlur@gmail.com`.
+   - `password` tersimpan sebagai **hash bcrypt** (diawali `$2b$`/`$2a$`, bukan `"rahasia"`).
+   - `created_at` terisi timestamp otomatis.
+
+---
+
+## Batasan & Hal yang Tidak Boleh Dilakukan
+- **Jangan** menyimpan password dalam bentuk plaintext.
+- **Jangan** mengedit file migrasi lama `drizzle/0000_sweet_morlun.sql`.
+- **Jangan** menaruh query database atau logic hashing langsung di dalam file route (`users-route.ts`) — semua logic bisnis harus di `users-service.ts`.
+- **Jangan** menghapus atau mengubah perilaku endpoint `GET /` dan `GET /health`.
+- **Di luar cakupan (jangan ditambahkan dulu):** login, JWT/session, get/update/delete user, unit test framework tambahan, atau library di luar kebutuhan.
+
+---
 
 ## Kriteria Selesai (Acceptance Criteria)
-- [ ] Project Bun terinisialisasi langsung di root folder ini.
-- [ ] `elysia`, `drizzle-orm`, `mysql2`, dan `drizzle-kit` terpasang di `package.json`.
-- [ ] File `drizzle.config.ts`, `src/db/index.ts`, `src/db/schema.ts`, dan `src/index.ts` sudah tersedia dan terstruktur rapi.
-- [ ] `.env.example` dan `.gitignore` sudah ada, tanpa kredensial hardcoded.
-- [ ] Script `dev`, `start`, dan script Drizzle tersedia di `package.json`.
-- [ ] Server ElysiaJS dapat dijalankan dan merespons endpoint dasar.
-- [ ] `README.md` menjelaskan cara setup dan menjalankan project secara singkat.
+- [ ] Tabel `users` di `src/db/schema.ts` dan database MySQL memiliki kolom `id` (int auto increment), `name` (varchar 255 not null), `email` (varchar 255 not null unique), `password` (varchar 255 not null), dan `created_at` (timestamp default current_timestamp).
+- [ ] File migrasi baru sudah di-generate (tanpa mengubah migrasi lama) dan berhasil dijalankan dengan `bun run db:migrate`.
+- [ ] Folder dan file mengikuti struktur `src/routes/users-route.ts` dan `src/services/users-service.ts`.
+- [ ] `POST /api/users` terdaftar di `src/index.ts`.
+- [ ] Request valid mengembalikan HTTP `201` dengan `{ "data": "OK" }`.
+- [ ] Email duplikat mengembalikan HTTP `409` dengan `{ "error": "Email sudah terdaftar" }`.
+- [ ] Input tidak valid mengembalikan HTTP `400` dengan `{ "error": "..." }`.
+- [ ] Password di database tersimpan dalam bentuk hash bcrypt (bukan plaintext).
+- [ ] `bun run typecheck` lolos tanpa error.
+- [ ] Endpoint `GET /` dan `GET /health` tetap berjalan normal.
